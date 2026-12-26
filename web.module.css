@@ -1,0 +1,120 @@
+/* The figure looks as the built-in figures beside it; its popover is one grid line per window. Elanor's tokens only. */
+.figure {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding: var(--semantic-dimension-space-control-padding-block-small)
+		var(--semantic-dimension-space-control-padding-inline-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-ghost-neutral);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	letter-spacing: var(--semantic-typography-ui-tertiary-letter-spacing);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+@media (hover: hover) {
+	.figure:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+.figure[data-popup-open] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.figure:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-ring);
+}
+
+.dot {
+	inline-size: var(--semantic-dimension-size-xx-small);
+	block-size: var(--semantic-dimension-size-xx-small);
+	border-radius: var(--semantic-dimension-radius-full);
+	background: currentColor;
+}
+
+.dot[data-level="warning"] {
+	background: var(--semantic-color-border-warning);
+}
+
+.dot[data-level="negative"] {
+	background: var(--semantic-color-border-negative);
+}
+
+.detail {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	inline-size: 17rem;
+	max-inline-size: 100%;
+	font: var(--semantic-typography-ui-secondary);
+	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
+	font-variant-numeric: tabular-nums;
+}
+
+.provider {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.name {
+	margin: 0;
+	font: inherit;
+	font-weight: 600;
+	color: var(--semantic-color-text-primary);
+}
+
+.window {
+	display: grid;
+	grid-template-columns: 4.5rem 1fr 3rem;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	color: var(--semantic-color-text-secondary);
+}
+
+.meter,
+.track {
+	display: block;
+	inline-size: 100%;
+}
+
+.track {
+	block-size: var(--semantic-dimension-size-xxx-small);
+}
+
+.track > * {
+	block-size: 100%;
+}
+
+@media not (forced-colors: active) {
+	.neutral {
+		background: var(--semantic-color-background-fill-primary);
+	}
+}
+
+.percent {
+	text-align: end;
+	color: var(--semantic-color-text-primary);
+}
+
+.when {
+	grid-column: 2 / -1;
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.note {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+}
+
+.foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	color: var(--semantic-color-text-secondary);
+}

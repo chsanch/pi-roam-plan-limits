@@ -1,0 +1,29 @@
+{
+	"name": "pi-roam-plan-limits",
+	"version": "0.1.0",
+	"description": "Shows how much of each model provider's plan limits is used, below the composer, to the Pi's owner only.",
+	"keywords": [
+		"pi-roam-plugin"
+	],
+	"license": "MIT",
+	"repository": "github:chsanch/pi-roam-plan-limits",
+	"type": "module",
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "1.12.0",
+		"@biomejs/biome": "2.3.5",
+		"@types/node": "22.19.19",
+		"typescript": "7.1.1-rc"
+	},
+	"scripts": {
+		"format": "biome check --write .",
+		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-force-exit --test-timeout=120000 \"test/*.test.ts\""
+	},
+	"private": true
+}
