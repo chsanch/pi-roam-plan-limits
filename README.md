@@ -5,7 +5,7 @@ message field.
 
 This is an unofficial community plugin, not made by Earendil or the model providers.
 
-<img src="docs/plan-limits.png" width="288" alt="Plan limits popover with example data, listing Anthropic (5 hours 42%, Week 18%), Mistral (API month 30%, 7.65 of 25.50 EUR), OpenAI Codex (5 hours 78% in warning yellow, Week 35%) and OpenCode Go (5 hours 12%, Week 91% in negative red, Month 55%), each window with its usage bar and reset time.">
+<img src="docs/plan-limits.gif" alt="In the Pi Roam conversation, the figure below the message field reads 5 h · 19% for the selected OpenCode Go model. Pressing it opens the Plan limits popover, which lists OpenCode Go (5 hours 19%, Week 33%, Month 4%), Anthropic (5 hours 16%, Week 12%), Mistral (API month 97% in negative red, 24.97 of 25.50 EUR, resets in 22 d) and OpenAI Codex (5 hours 0%, Week 3%), each window with its usage bar and reset time, with Read 2 min ago and Refresh below.">
 
 ## What it shows
 
