@@ -62,7 +62,7 @@ it("reads Vibe's budget through ACP, selects Mistral and leaves no prompt or tem
 		"_auth/status",
 		"session/new",
 		"session/set_config_option:mistral-5-0-flash",
-		"account/read",
+		"_account/read",
 		"session/close",
 	]);
 	const leftovers = readdirSync(tmpdir()).filter((name) =>

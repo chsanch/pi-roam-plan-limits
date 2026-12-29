@@ -91,10 +91,13 @@ export const SOURCES: Readonly<Record<string, Source>> = {
 			}
 			const windows = get(budget, "windows");
 			const week = Array.isArray(windows) ? windows.find((each) => get(each, "name") === "week") : undefined;
-			return present([
-				window("week", week, "usage_percentage", "resets_at"),
-				window("month", budget, "usage_percentage", "reset_at"),
-			]);
+			const weekly =
+				window("week", week, "usagePercentage", "resetsAt") ??
+				window("week", week, "usage_percentage", "resets_at");
+			const monthly =
+				window("month", budget, "usagePercentage", "resetAt") ??
+				window("month", budget, "usage_percentage", "reset_at");
+			return present([weekly, monthly]);
 		},
 	},
 };
