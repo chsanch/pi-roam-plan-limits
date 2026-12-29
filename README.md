@@ -23,18 +23,22 @@ This is an unofficial community plugin, not made by Earendil or the model provid
 | --- | --- | --- | --- |
 | OpenCode Go | 5 h, week, month | `GET https://opencode.ai/inference/go/v1/usage` | Yes |
 | Mistral | API month (the API's allowance) | `GET https://api.mistral.ai/v1/billing/budget` | Yes (beta) |
+| Mistral Vibe (fast ACP) | Week, month (Vibe's allowance) | Local `vibe-acp` `account/read`, as pi-mistral-vibe | No |
 | OpenAI Codex | 5 h, week (longer as month) | `GET https://chatgpt.com/backend-api/wham/usage`, as Codex | No |
 | Anthropic | 5 h, week (subscription) | `GET https://api.anthropic.com/api/oauth/usage`, as Claude Code | No |
 
 Anthropic and OpenAI Codex need a plan sign-in (OAuth), not an API key. They use undocumented endpoints that may
 change or stop working; when they do, the plugin shows a problem, not a guessed number. Mistral's paid plans have
-separate monthly allowances for the API and for Vibe. The plugin shows only the API's, since that is the one Pi Roam
-uses.
+separate allowances for the API and for Vibe: `mistral` shows the API month, while `mistral-vibe` (Mistral Vibe fast
+ACP) shows Vibe's month and, when Billing reports it, week. The Vibe reader starts a short-lived local `vibe-acp`,
+selects a Mistral model in a disposable session without sending a prompt, calls `account/read` and closes it. Vibe
+must be signed in; otherwise the plugin shows a sign-in problem.
 
 ## Requirements
 
 - Pi Roam `^1.12.0`
 - Node.js `>=26.15.1`, as in `package.json` `engines`
+- For Mistral Vibe (fast ACP): Vibe signed in and `vibe-acp` on `PATH` or in `~/.local/bin` (or `VIBE_ACP_BIN`)
 
 ## Install
 
@@ -48,9 +52,12 @@ A Pi Roam plugin's server code runs with access to the Pi's data, so read the co
 
 ## Privacy and credentials
 
-- The session's worker gets each credential through Pi Roam's own authorization, the one a model request gets, and
-  sends it only to that provider's fixed address.
-- It hands the server percentages, reset times and, for Mistral, the budget amounts and currency. The server never
+- For HTTP providers, the session's worker gets each credential through Pi Roam's own authorization, the one a model
+  request gets, and sends it only to that provider's fixed address.
+- Mistral Vibe (fast ACP) keeps its sign-in inside a short-lived local `vibe-acp`. The reader uses a private temporary
+  Vibe home, disables telemetry and session logging, sends no prompt and removes the temporary files. No Vibe
+  credential goes to the server.
+- It hands the server percentages, reset times and, for Mistral's API, the budget amounts and currency. The server never
   receives a key.
 - The server keeps the last reading in memory only.
 - No telemetry. No model is called, so no tokens are spent.
@@ -77,4 +84,4 @@ To add a provider, add an entry to `SOURCES` in `providers.ts` and a test for it
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See `LICENSE`. Third-party ACP notices are in `THIRD_PARTY_NOTICES.md`.
