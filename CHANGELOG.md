@@ -1,3 +1,12 @@
+## [0.2.2]
+
+### Fixed
+
+- Reading Mistral Vibe's limits could sign Vibe out ("Your Mistral sign-in has expired"): the temporary copy of the
+  sign-in could be renewed, which spends the refresh token the other copies hold. The reader now removes the refresh
+  token from its copy, never writes back, and doesn't run `vibe-acp` with a sign-in that is ending. A reading made
+  more than about 15 minutes after Vibe's last use may therefore keep the previous figures, with their age.
+
 ## [0.2.1]
 
 ### Fixed

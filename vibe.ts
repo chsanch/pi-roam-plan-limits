@@ -1,6 +1,10 @@
 // Mistral Vibe (fast ACP) has no API key for Pi Roam to call: its authorize answers "external-process". This reader
 // asks the local vibe-acp instead, so Vibe's own sign-in never enters this plugin. The minimal ACP handshake and
 // private-home isolation follow pi-mistral-vibe (MIT); see THIRD_PARTY_NOTICES.md.
+//
+// It must never renew a sign-in. Vibe's refresh token changes at each use, so a renewal made here would leave every
+// other copy of it (the provider's, `~/.vibe`) refused, and Vibe then signs out. The copy given to vibe-acp therefore
+// has no refresh token, comes from whichever home holds the newest sign-in, and nothing is ever written back.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import {
 	accessSync,
@@ -8,23 +12,21 @@ import {
 	constants,
 	copyFileSync,
 	existsSync,
+	lstatSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	renameSync,
 	rmSync,
 	statSync,
-	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { ReadProblem } from "./problem.ts";
 
-const COPIED = ["config.toml", "oidc_tokens.json", "oidc_tokens.sealed.json", "mcp_oauth_tokens.json"] as const;
-const TOKENS = new Set<string>(["oidc_tokens.json", "oidc_tokens.sealed.json", "mcp_oauth_tokens.json"]);
-const LINKED = [
+const COPIED = [
+	"config.toml",
 	".env",
 	"auth_mechanism.json",
 	"trusted_folders.toml",
@@ -32,9 +34,20 @@ const LINKED = [
 	"whoami_cache.json",
 	"managed_config_cache.json",
 ] as const;
+const TOKENS_FILE = "oidc_tokens.json";
+/** Vibe's entry for a sign-in in its token file, and the one it uses when the OS keyring failed. */
+const TOKEN_ENTRY = "cli-oidc:v1:tokens";
+const FALLBACK_ENTRY = `${TOKEN_ENTRY}:fallback`;
+/** pi-mistral-vibe's private homes: while it runs, the newest sign-in is in one of these, not in `~/.vibe`. */
+const PROVIDER_HOMES = "mistral-vibe-home-";
+/** A sign-in this close to its end isn't used: vibe-acp would want to renew it during the reading. */
+const EXPIRY_MARGIN_MS = 60_000;
 const TEMP_PREFIX = "pi-roam-plan-limits-vibe-";
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Long enough that a folder another process is still making isn't taken for a disposed one. */
+const DISPOSED_MS = 10_000;
 
+type Bundle = Record<string, unknown> & { readonly id_token_expires_at: number };
 type Choice = { readonly value: string; readonly name?: string; readonly description?: string };
 type ConfigOption = { readonly id?: string; readonly currentValue?: unknown; readonly options?: readonly Choice[] };
 type NewSession = { readonly sessionId?: string; readonly configOptions?: readonly ConfigOption[] };
@@ -59,7 +72,7 @@ export async function readVibeAccount(signal: AbortSignal, env: NodeJS.ProcessEn
 			{
 				protocolVersion: 1,
 				clientCapabilities: {},
-				clientInfo: { name: "pi-roam-plan-limits", title: "Plan limits", version: "0.2.1" },
+				clientInfo: { name: "pi-roam-plan-limits", title: "Plan limits", version: "0.2.2" },
 			},
 			signal,
 		);
@@ -278,41 +291,93 @@ function resolveVibeHome(env: NodeJS.ProcessEnv): string {
 
 type StagedHome = { readonly home: string; readonly cwd: string; readonly dispose: () => void };
 
-/** A private home and cwd: Vibe can refresh its own tokens, but session/config writes stay in the temporary folder. */
+/** A private home and cwd with a sign-in that can't be renewed. Nothing of it goes back to the user's Vibe home. */
 function stageHome(env: NodeJS.ProcessEnv): StagedHome {
+	const source = resolveVibeHome(env);
+	// Decided before vibe-acp starts: without a usable sign-in it isn't run at all.
+	const bundle = signsInWithOidc(source) ? usableSignIn(source, env) : undefined;
 	const root = mkdtempSync(join(tmpdir(), `${TEMP_PREFIX + process.pid}-`));
 	chmodSync(root, 0o700);
 	const home = join(root, "home");
 	const cwd = join(root, "cwd");
-	mkdirSync(home, { mode: 0o700 });
-	mkdirSync(cwd, { mode: 0o700 });
-	const source = resolveVibeHome(env);
-	const baselines = new Map<string, Buffer>();
-	let disposed = false;
-	const dispose = () => {
-		if (disposed) return;
-		disposed = true;
-		for (const [name, baseline] of baselines) writeBackToken(home, source, name, baseline);
-		removeTree(root);
-	};
+	const dispose = () => removeTree(root);
 	try {
-		if (existsSync(source)) {
-			for (const name of COPIED) {
-				const from = join(source, name);
-				if (!isFile(from)) continue;
-				copyFileSync(from, join(home, name));
-				chmodSync(join(home, name), 0o600);
-				if (TOKENS.has(name)) baselines.set(name, readFileSync(from));
-			}
-			for (const name of LINKED) {
-				const from = join(source, name);
-				if (existsSync(from)) symlinkSync(from, join(home, name));
-			}
+		mkdirSync(home, { mode: 0o700 });
+		mkdirSync(cwd, { mode: 0o700 });
+		for (const name of COPIED) {
+			const from = join(source, name);
+			if (!isFile(from)) continue;
+			copyFileSync(from, join(home, name));
+			chmodSync(join(home, name), 0o600);
+		}
+		if (bundle !== undefined) {
+			const entry = JSON.stringify({ ...bundle, refresh_token: null });
+			writeFileSync(join(home, TOKENS_FILE), JSON.stringify({ version: 1, entries: { [TOKEN_ENTRY]: entry } }), {
+				mode: 0o600,
+			});
 		}
 		return { home, cwd, dispose };
 	} catch (error) {
 		dispose();
 		throw error;
+	}
+}
+
+/** Whether Vibe signs in with a browser sign-in, whose tokens rotate, rather than with an API key. */
+function signsInWithOidc(source: string): boolean {
+	try {
+		const chosen: unknown = JSON.parse(readFileSync(join(source, "auth_mechanism.json"), "utf8"));
+		return (chosen as { mechanism?: unknown } | null)?.mechanism === "oidc";
+	} catch {
+		return isFile(join(source, TOKENS_FILE));
+	}
+}
+
+/** The sign-in that lasts longest among the user's Vibe home and the provider's running copies of it. */
+function usableSignIn(source: string, env: NodeJS.ProcessEnv): Bundle {
+	let newest: Bundle | undefined;
+	for (const home of [source, ...providerHomes(env.TMPDIR?.trim() || tmpdir())]) {
+		const found = readSignIn(join(home, TOKENS_FILE));
+		if (found !== undefined && (newest === undefined || found.id_token_expires_at > newest.id_token_expires_at)) {
+			newest = found;
+		}
+	}
+	// None in a file: it is in the OS keyring, which every copy shares, so vibe-acp could renew it there.
+	if (newest === undefined) throw new ReadProblem("unsupported");
+	// "unreachable" keeps the last reading with its age; the sign-in itself may be fine.
+	if (newest.id_token_expires_at * 1000 - Date.now() < EXPIRY_MARGIN_MS) throw new ReadProblem("unreachable");
+	return newest;
+}
+
+/** Only directories of this user: the temporary folder is shared with others. */
+function providerHomes(dir: string): string[] {
+	try {
+		return readdirSync(dir)
+			.filter((name) => name.startsWith(PROVIDER_HOMES))
+			.map((name) => join(dir, name))
+			.filter((path) => {
+				try {
+					const found = lstatSync(path);
+					return found.isDirectory() && (process.getuid === undefined || found.uid === process.getuid());
+				} catch {
+					return false;
+				}
+			});
+	} catch {
+		return [];
+	}
+}
+
+/** The sign-in in a token file; `undefined` when there is none or the file is being written. */
+function readSignIn(path: string): Bundle | undefined {
+	try {
+		const file = JSON.parse(readFileSync(path, "utf8")) as { entries?: Record<string, unknown> };
+		const entry = file.entries?.[TOKEN_ENTRY] ?? file.entries?.[FALLBACK_ENTRY];
+		if (typeof entry !== "string") return undefined;
+		const bundle = JSON.parse(entry) as Bundle;
+		return typeof bundle.id_token_expires_at === "number" ? bundle : undefined;
+	} catch {
+		return undefined;
 	}
 }
 
@@ -322,6 +387,8 @@ function childEnv(env: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
 	return {
 		...base,
 		VIBE_HOME: home,
+		// The file copy only: a sign-in in the OS keyring could be renewed from here.
+		VIBE_TOKEN_STORE: "file",
 		VIBE_SESSION_LOGGING__ENABLED: "false",
 		VIBE_SESSION_LOGGING__GENERATE_TITLES: "false",
 		VIBE_ENABLE_UPDATE_CHECKS: "false",
@@ -346,22 +413,6 @@ function isFile(path: string): boolean {
 	}
 }
 
-/** A refreshed token goes back only if its source has not changed meanwhile. */
-function writeBackToken(staged: string, source: string, name: string, baseline: Buffer): void {
-	try {
-		const updated = readFileSync(join(staged, name));
-		if (updated.equals(baseline)) return;
-		const target = join(source, name);
-		if (!isFile(target) || !readFileSync(target).equals(baseline)) return;
-		const temporary = join(source, `.${name}.${process.pid}.plan-limits.tmp`);
-		writeFileSync(temporary, updated, { mode: 0o600 });
-		renameSync(temporary, target);
-		chmodSync(target, 0o600);
-	} catch {
-		// Cleanup is best effort; a later sign-in still works from the source home.
-	}
-}
-
 /** Remove a crashed reader's temporary credentials, but never another live reader's. */
 function sweepTemp(): void {
 	let names: string[];
@@ -376,8 +427,10 @@ function sweepTemp(): void {
 		const path = join(tmpdir(), name);
 		try {
 			const pid = Number(match[1]);
-			const old = Date.now() - statSync(path).mtimeMs > DAY_MS;
-			if (old || (pid !== process.pid && !alive(pid))) removeTree(path);
+			const age = Date.now() - statSync(path).mtimeMs;
+			// Without its cwd it was already disposed of: Vibe's own cleanup writes into the home after that.
+			const disposed = age > DISPOSED_MS && !existsSync(join(path, "cwd"));
+			if (disposed || age > DAY_MS || (pid !== process.pid && !alive(pid))) removeTree(path);
 		} catch {
 			// It may have been removed by its owner meanwhile.
 		}

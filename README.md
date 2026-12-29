@@ -34,6 +34,12 @@ ACP) shows Vibe's month and, when Billing reports it, week. The Vibe reader star
 selects a Mistral model in a disposable session without sending a prompt, calls `_account/read` and closes it. Vibe
 must be signed in; otherwise the plugin shows a sign-in problem.
 
+The reader never renews Vibe's sign-in, which lasts about 15 minutes: Vibe changes the refresh token at each renewal,
+and a renewal made by a reader would sign out the other copies. It uses the newest sign-in it finds, in Vibe's home or
+in the temporary homes of a running [pi-mistral-vibe](https://github.com/Mohammed-Ashour/pi-mistral-vibe) provider.
+With none still valid it shows "Couldn't read it now" and keeps the last figures with their age. Using Vibe brings a
+valid one. A browser sign-in kept in the OS keyring isn't read.
+
 ## Requirements
 
 - Pi Roam `^1.12.0`
@@ -54,9 +60,10 @@ A Pi Roam plugin's server code runs with access to the Pi's data, so read the co
 
 - For HTTP providers, the session's worker gets each credential through Pi Roam's own authorization, the one a model
   request gets, and sends it only to that provider's fixed address.
-- Mistral Vibe (fast ACP) keeps its sign-in inside a short-lived local `vibe-acp`. The reader uses a private temporary
-  Vibe home, disables telemetry and session logging, sends no prompt and removes the temporary files. No Vibe
-  credential goes to the server.
+- For Mistral Vibe (fast ACP) the reader copies the newest sign-in, without its refresh token, into a private temporary
+  Vibe home for a short-lived local `vibe-acp`. That includes reading the token file of a running pi-mistral-vibe
+  provider. It never writes to those, disables telemetry and session logging, sends no prompt and removes the copy. No
+  Vibe credential goes to the server.
 - It hands the server percentages, reset times and, for Mistral's API, the budget amounts and currency. The server never
   receives a key.
 - The server keeps the last reading in memory only.

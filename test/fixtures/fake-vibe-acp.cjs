@@ -1,5 +1,17 @@
 #!/usr/bin/env node
 const fs = require("node:fs");
+const path = require("node:path");
+
+/** The sign-in this process was given: whose it is, and whether it could renew it. */
+function signIn() {
+	try {
+		const file = JSON.parse(fs.readFileSync(path.join(process.env.VIBE_HOME, "oidc_tokens.json"), "utf8"));
+		const bundle = JSON.parse(file.entries["cli-oidc:v1:tokens"]);
+		return `${bundle.access_token}:${bundle.refresh_token === null ? "no-refresh" : "renewable"}`;
+	} catch {
+		return "none";
+	}
+}
 
 let buffer = "";
 process.stdin.setEncoding("utf8");
@@ -14,6 +26,9 @@ process.stdin.on("data", (chunk) => {
 		const request = JSON.parse(line);
 		const selected = request.method === "session/set_config_option" ? `:${request.params.value}` : "";
 		fs.appendFileSync(process.env.FAKE_ACP_LOG, `${request.method}${selected}\n`);
+		if (request.method === "initialize" && process.env.FAKE_ACP_SIGN_IN_LOG) {
+			fs.appendFileSync(process.env.FAKE_ACP_SIGN_IN_LOG, `${process.env.VIBE_TOKEN_STORE} ${signIn()}\n`);
+		}
 		if (request.id === undefined) continue;
 		let result;
 		switch (request.method) {
