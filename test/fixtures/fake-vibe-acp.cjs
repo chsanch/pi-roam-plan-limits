@@ -46,18 +46,18 @@ process.stdin.on("data", (chunk) => {
 			case "session/set_config_option":
 				result = { configOptions: [] };
 				break;
-			case "account/read":
+			case "_account/read":
 				result = {
 					status: "ready",
 					budget: {
-						usage_percentage: 63.9,
-						reset_at: "2027-01-18T00:00:00Z",
-						payg_enabled: false,
+						usagePercentage: 63.9,
+						resetAt: "2027-01-18T00:00:00Z",
+						paygEnabled: false,
 						windows: [
 							{
 								name: "week",
-								usage_percentage: 21.9,
-								resets_at: "2027-01-11T00:00:00Z",
+								usagePercentage: 21.9,
+								resetsAt: "2027-01-11T00:00:00Z",
 							},
 						],
 					},

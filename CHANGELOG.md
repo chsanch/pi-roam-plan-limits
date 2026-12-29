@@ -1,3 +1,10 @@
+## [0.2.1]
+
+### Fixed
+
+- Mistral Vibe reading: use ACP's `_account/read` wire method and accept its camelCase budget fields. Version 0.2.0
+  returned "Couldn't read it now" even with a valid sign-in.
+
 ## [0.2.0]
 
 ### Added

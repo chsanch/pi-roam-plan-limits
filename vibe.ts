@@ -59,7 +59,7 @@ export async function readVibeAccount(signal: AbortSignal, env: NodeJS.ProcessEn
 			{
 				protocolVersion: 1,
 				clientCapabilities: {},
-				clientInfo: { name: "pi-roam-plan-limits", title: "Plan limits", version: "0.2.0" },
+				clientInfo: { name: "pi-roam-plan-limits", title: "Plan limits", version: "0.2.1" },
 			},
 			signal,
 		);
@@ -73,8 +73,8 @@ export async function readVibeAccount(signal: AbortSignal, env: NodeJS.ProcessEn
 		if (typeof session.sessionId !== "string") throw new Error("vibe-acp gave no session");
 		sessionId = session.sessionId;
 		await selectMistralModel(connection, session, sessionId, signal);
-		// Vibe's ACP extension answers the AccountView itself, including budget and its optional week.
-		return await connection.request("account/read", { sessionId }, signal);
+		// ACP extension methods take a leading underscore on the wire; Vibe answers the AccountView itself.
+		return await connection.request("_account/read", { sessionId }, signal);
 	} finally {
 		if (sessionId !== undefined) {
 			await connection.request("session/close", { sessionId }, AbortSignal.timeout(2_000)).catch(() => undefined);

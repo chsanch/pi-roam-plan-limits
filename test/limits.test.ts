@@ -67,17 +67,25 @@ it("reads Mistral's API month with its amounts, rounded down so that 100% means 
 	]);
 });
 
-it("reads Mistral Vibe's week and month from its ACP account", () => {
-	const budget = {
+it("reads Mistral Vibe's camelCase and snake_case windows from its ACP account", () => {
+	const expected = [
+		{ span: "week", percent: 42, resetsAt: AT },
+		{ span: "month", percent: 87, resetsAt: AT },
+	];
+	const camel = {
+		usagePercentage: 87.9,
+		resetAt: RESET,
+		paygEnabled: false,
+		windows: [{ name: "week", usagePercentage: 42.9, resetsAt: RESET }],
+	};
+	assert.deepEqual(SOURCES["mistral-vibe"]!.windows({ status: "ready", budget: camel }), expected);
+	const snake = {
 		usage_percentage: 87.9,
 		reset_at: RESET,
 		payg_enabled: false,
 		windows: [{ name: "week", usage_percentage: 42.9, resets_at: RESET }],
 	};
-	assert.deepEqual(SOURCES["mistral-vibe"]!.windows({ status: "ready", budget }), [
-		{ span: "week", percent: 42, resetsAt: AT },
-		{ span: "month", percent: 87, resetsAt: AT },
-	]);
+	assert.deepEqual(SOURCES["mistral-vibe"]!.windows({ status: "ready", budget: snake }), expected);
 });
 
 it("distinguishes Vibe's refused sign-in, missing allowance and unavailable account", () => {

@@ -23,7 +23,7 @@ This is an unofficial community plugin, not made by Earendil or the model provid
 | --- | --- | --- | --- |
 | OpenCode Go | 5 h, week, month | `GET https://opencode.ai/inference/go/v1/usage` | Yes |
 | Mistral | API month (the API's allowance) | `GET https://api.mistral.ai/v1/billing/budget` | Yes (beta) |
-| Mistral Vibe (fast ACP) | Week, month (Vibe's allowance) | Local `vibe-acp` `account/read`, as pi-mistral-vibe | No |
+| Mistral Vibe (fast ACP) | Week, month (Vibe's allowance) | Local `vibe-acp` `_account/read`, as pi-mistral-vibe | No |
 | OpenAI Codex | 5 h, week (longer as month) | `GET https://chatgpt.com/backend-api/wham/usage`, as Codex | No |
 | Anthropic | 5 h, week (subscription) | `GET https://api.anthropic.com/api/oauth/usage`, as Claude Code | No |
 
@@ -31,7 +31,7 @@ Anthropic and OpenAI Codex need a plan sign-in (OAuth), not an API key. They use
 change or stop working; when they do, the plugin shows a problem, not a guessed number. Mistral's paid plans have
 separate allowances for the API and for Vibe: `mistral` shows the API month, while `mistral-vibe` (Mistral Vibe fast
 ACP) shows Vibe's month and, when Billing reports it, week. The Vibe reader starts a short-lived local `vibe-acp`,
-selects a Mistral model in a disposable session without sending a prompt, calls `account/read` and closes it. Vibe
+selects a Mistral model in a disposable session without sending a prompt, calls `_account/read` and closes it. Vibe
 must be signed in; otherwise the plugin shows a sign-in problem.
 
 ## Requirements
