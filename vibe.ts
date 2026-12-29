@@ -59,7 +59,7 @@ export async function readVibeAccount(signal: AbortSignal, env: NodeJS.ProcessEn
 			{
 				protocolVersion: 1,
 				clientCapabilities: {},
-				clientInfo: { name: "pi-roam-plan-limits", title: "Plan limits", version: "0.1.0" },
+				clientInfo: { name: "pi-roam-plan-limits", title: "Plan limits", version: "0.2.0" },
 			},
 			signal,
 		);
