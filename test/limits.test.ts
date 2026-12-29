@@ -4,6 +4,7 @@ import { it } from "node:test";
 import type { EpochMs, ThingId } from "@earendil-works/pi-roam/v1";
 import type { LimitWindow, ProviderLimits } from "../contract.ts";
 import { merged } from "../merge.ts";
+import { ReadProblem } from "../problem.ts";
 import { SOURCES } from "../providers.ts";
 import { type Provider, readLimits } from "../read.ts";
 import { levelOf, percentAt, selectedFirst, shownWindow } from "../summary.ts";
@@ -64,6 +65,38 @@ it("reads Mistral's API month with its amounts, rounded down so that 100% means 
 	assert.deepEqual(SOURCES.mistral!.windows({ api_budget: budget, vibe_budget: { usage_percentage: 1 } }), [
 		{ span: "api-month", percent: 99, resetsAt: AT, amount: { used: "19.98", of: "20.00", currency: "EUR" } },
 	]);
+});
+
+it("reads Mistral Vibe's week and month from its ACP account", () => {
+	const budget = {
+		usage_percentage: 87.9,
+		reset_at: RESET,
+		payg_enabled: false,
+		windows: [{ name: "week", usage_percentage: 42.9, resets_at: RESET }],
+	};
+	assert.deepEqual(SOURCES["mistral-vibe"]!.windows({ status: "ready", budget }), [
+		{ span: "week", percent: 42, resetsAt: AT },
+		{ span: "month", percent: 87, resetsAt: AT },
+	]);
+});
+
+it("distinguishes Vibe's refused sign-in, missing allowance and unavailable account", () => {
+	const cases = [
+		["missing_key", "refused"],
+		["unauthorized", "refused"],
+		["ready", "unsupported"],
+		["unavailable", "unreachable"],
+	] as const;
+	for (const [status, problem] of cases) {
+		assert.throws(
+			() => SOURCES["mistral-vibe"]!.windows({ status, budget: null }),
+			(error) => {
+				assert.ok(error instanceof ReadProblem);
+				assert.equal(error.problem, problem);
+				return true;
+			},
+		);
+	}
 });
 
 it("says a problem, never a number or the key, when a provider doesn't answer as expected", async () => {

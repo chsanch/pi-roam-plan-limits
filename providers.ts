@@ -1,17 +1,32 @@
-// How each provider says how much of its plan is used. Each address is fixed here, so a credential only ever goes to
-// the provider it belongs to. OpenCode Go and Mistral document theirs; Codex's and Anthropic's are those their own
-// command-line tools ask, undocumented: they may change, and then show as a problem, never as a number.
+// How each provider says how much of its plan is used. Each HTTP address is fixed here, so a credential only ever goes
+// to the provider it belongs to. Mistral Vibe instead asks its own local vibe-acp: its sign-in never enters this plugin.
+// OpenCode Go and Mistral document their HTTP endpoints; Codex's and Anthropic's are those their own command-line tools
+// ask, undocumented: they may change, and then show as a problem, never as a number.
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
 import type { LimitWindow } from "./contract.ts";
+import { ReadProblem } from "./problem.ts";
+import { readVibeAccount } from "./vibe.ts";
 
-/** A provider's usage request, and its answer as windows (throws when the answer isn't as expected). */
-export type Source = {
-	readonly url: string;
+type SourceBase = {
 	/** Works only with a plan's sign-in, not with an API key. */
 	readonly planOnly?: boolean;
-	readonly headers?: (key: string) => Record<string, string>;
 	readonly windows: (answer: unknown) => LimitWindow[];
 };
+
+/** A provider's usage request, and its answer as windows (throws when the answer isn't as expected). */
+export type Source = SourceBase &
+	(
+		| {
+				readonly url: string;
+				readonly headers?: (key: string) => Record<string, string>;
+				readonly read?: never;
+		  }
+		| {
+				readonly url?: never;
+				readonly headers?: never;
+				readonly read: (signal: AbortSignal, env: NodeJS.ProcessEnv) => Promise<unknown>;
+		  }
+	);
 
 /** By pi-ai's provider id. */
 export const SOURCES: Readonly<Record<string, Source>> = {
@@ -63,6 +78,23 @@ export const SOURCES: Readonly<Record<string, Source>> = {
 			if (!Number.isFinite(of) || typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) return [month];
 			const used = (of * Number(get(budget, "usage_percentage"))) / 100;
 			return [{ ...month, amount: { used: used.toFixed(2), of: of.toFixed(2), currency } }];
+		},
+	},
+	"mistral-vibe": {
+		read: readVibeAccount,
+		windows: (answer) => {
+			const status = get(answer, "status");
+			if (status === "missing_key" || status === "unauthorized") throw new ReadProblem("refused");
+			const budget = get(answer, "budget");
+			if (budget === undefined || budget === null) {
+				throw new ReadProblem(status === "ready" ? "unsupported" : "unreachable");
+			}
+			const windows = get(budget, "windows");
+			const week = Array.isArray(windows) ? windows.find((each) => get(each, "name") === "week") : undefined;
+			return present([
+				window("week", week, "usage_percentage", "resets_at"),
+				window("month", budget, "usage_percentage", "reset_at"),
+			]);
 		},
 	},
 };

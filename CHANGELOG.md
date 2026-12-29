@@ -1,3 +1,10 @@
+## [Unreleased]
+
+### Added
+
+- Mistral Vibe (fast ACP): Vibe's month and, when reported, week, read through a short-lived local `vibe-acp`. It is
+  separate from Mistral's API month; no prompt or tokens are used, and Vibe's credential stays in its own process.
+
 ## [0.1.0]
 
 ### Added
