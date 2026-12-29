@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-plan-limits",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Shows how much of each model provider's plan limits is used, below the composer, to the Pi's owner only.",
 	"keywords": [
 		"pi-roam-plugin"
